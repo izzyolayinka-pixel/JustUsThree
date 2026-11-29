@@ -299,7 +299,7 @@ async function ffMount(ff, file) {
 }
 // ask ffmpeg what is inside the file: duration, picture codec(s), audio codec(s)
 async function ffProbe(ff, path) {
-  const info = { dur: 0, v: [], a: [] };
+  const info = { dur: 0, v: [], a: [], al: [], subs: [] };
   let finished = false;
   ffLogHook = line => {
     if (finished) return;
@@ -308,10 +308,52 @@ async function ffProbe(ff, path) {
     if ((m = line.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/))) info.dur = +m[1] * 3600 + +m[2] * 60 + +m[3];
     if ((m = line.match(/Stream #\d+:\d+.*?: Video: (\w+)/)) && !/attached pic/.test(line)) info.v.push(m[1].toLowerCase());
     if ((m = line.match(/Stream #\d+:\d+.*?: Audio: (\w+)/))) info.a.push(m[1].toLowerCase());
+    try {
+      if ((m = line.match(/Stream #\d+:\d+(?:\[[^\]]*\])?(?:\((\w+)\))?.*?: Audio: (\w+)(.*)/))) {
+        info.al.push({ lang: m[1] || '', codec: m[2].toLowerCase(), ch: (m[3].match(/\b(mono|stereo|5\.1|7\.1)/) || [''])[0] });
+      }
+      if ((m = line.match(/Stream #\d+:\d+(?:\[[^\]]*\])?(?:\((\w+)\))?.*?: Subtitle: (\w+)/))) {
+        const codec = m[2].toLowerCase();
+        info.subs.push({ ord: info.subs.length, lang: m[1] || '', codec, text: ['subrip', 'srt', 'ass', 'ssa', 'mov_text', 'webvtt', 'text', 'subviewer'].includes(codec) });
+      }
+    } catch (e) {}
   };
   try { await ff.exec(['-i', path, '-t', '0.01', '-f', 'null', '-']); } finally { ffLogHook = null; }
   return info;
 }
+// ---- audio language + built-in subtitles (extra; every step is guarded) ----
+function defaultSub(info) {
+  const t = (info.subs || []).filter(s => s.text);
+  if (!t.length) return -1;
+  return (t.find(s => /^(eng|en)$/i.test(s.lang)) || t[0]).ord;
+}
+async function pickTracks(info) {
+  try {
+    if (window.j3PickTracks) {
+      const r = await window.j3PickTracks(info);
+      if (r) return { a: Math.max(0, r.a | 0), s: typeof r.s === 'number' ? r.s : -1 };
+    }
+  } catch (e) {}
+  return { a: 0, s: defaultSub(info) };
+}
+async function extractSubs(ff, m, info, pick) {
+  try {
+    if (!pick || pick.s < 0 || (party && party.cues && party.cues.length)) return;
+    await ffRun(ff, ['-i', m.path, '-map', '0:s:' + pick.s, '-c:s', 'srt', '/sub.srt'], info.dur, 'Reading subtitles…');
+    const data = await ff.readFile('/sub.srt');
+    try { await ff.deleteFile('/sub.srt'); } catch (e) {}
+    if (data && data.length > 20) await loadSubs(new File([data], 'embedded.srt', { type: 'text/plain' }));
+  } catch (e) { console.warn('[party] no built-in subtitles', e); }
+}
+function shiftSubs(sec) {
+  if (!party || !party.cues || !party.cues.length) return;
+  party.cues = party.cues.map(c => ({ s: Math.max(0, c.s + sec), e: Math.max(0, c.e + sec), t: c.t }));
+  const f = x => { const T = Math.round(x * 1000), p2 = (n, w) => String(n).padStart(w, '0');
+    return p2(Math.floor(T / 3600000), 2) + ':' + p2(Math.floor(T / 60000) % 60, 2) + ':' + p2(Math.floor(T / 1000) % 60, 2) + '.' + p2(T % 1000, 3); };
+  party.vtt = 'WEBVTT\n\n' + party.cues.map(c => f(c.s) + ' --> ' + f(c.e) + '\n' + c.t).join('\n\n') + '\n';
+  if (party.role === 'host') sendSubs();
+}
+window.j3ShiftSubs = shiftSubs;
 async function ffRun(ff, args, dur, label) {
   const onP = ({ progress, time }) => {
     const f = dur && time > 0 ? time / 1e6 / dur : progress;
@@ -389,10 +431,11 @@ async function buildSidecar(file, job, ext) {
   const info = await ffProbe(ff, m.path);
   if (job.cancelled) return null;
   if (!info.a.length) { await m.done(); ffStop(); toast('This file has no audio track'); return 'native'; }
-  await ffRun(ff, ['-i', m.path, '-vn', '-map', '0:a:0', '-c:a', 'aac', '-b:a', '160k', '-ac', '2', '/audio.m4a'],
+  const pick = await pickTracks(info);
+  await ffRun(ff, ['-i', m.path, '-vn', '-map', '0:a:' + pick.a, '-c:a', 'aac', '-b:a', '160k', '-ac', '2', '/audio.m4a'],
     info.dur, 'Preparing ' + ext + ' audio for streaming…');
   const data = await ff.readFile('/audio.m4a');
-  await ff.deleteFile('/audio.m4a'); await m.done(); ffStop();
+  await ff.deleteFile('/audio.m4a'); await extractSubs(ff, m, info, pick); await m.done(); ffStop();
   if (job.cancelled) return null;
   const url = trackUrl(URL.createObjectURL(new Blob([data], { type: 'audio/mp4' })));
   if (!(await loadInto($('partyAud'), url))) throw new Error('Could not play the converted audio.');
@@ -408,9 +451,10 @@ async function buildRemux(file, job, ext) {
   if (job.cancelled) return null;
   if (!info.v.length) throw new Error('No video found in this file.');
   let copy = SAFE_COPY.includes(info.v[0]);
+  const pick = await pickTracks(info);
   const v = $('partyVid');
   for (;;) {
-    const args = ['-i', m.path, '-map', '0:v:0', '-map', '0:a:0?', '-sn'];
+    const args = ['-i', m.path, '-map', '0:v:0', '-map', '0:a:' + pick.a + '?', '-sn'];
     if (copy) args.push('-c:v', 'copy');
     else args.push('-vf', `scale=-2:'min(${TRANSCODE_H},ih)'`, '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '27', '-pix_fmt', 'yuv420p');
     args.push('-c:a', 'aac', '-b:a', '160k', '-ac', '2', '-movflags', '+faststart', '/out.mp4');
@@ -424,6 +468,7 @@ async function buildRemux(file, job, ext) {
     if (!copy) throw new Error("This video format can't be converted in the browser.");
     copy = false;                                      // copy didn't play -> re-encode the picture
   }
+  await extractSubs(ff, m, info, pick);
   await m.done(); ffStop();
   return 'remux';
 }
