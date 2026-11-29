@@ -1,0 +1,18 @@
+/* ===== Just Us Three · plus3 layer (loads last) ===== */
+
+/* fast start: the chat list shown from the last visit is not tappable until the real one arrives */
+html.fastboot #userList { pointer-events: none; opacity: .85; }
+
+/* Watch Party: resizable screen */
+#partyStage { height: var(--ph, min(34dvh, 56.25vw)); }
+#partyBox.fs #partyStage, #partyBox:fullscreen #partyStage { height: 100%; }
+#partyGrip { position: absolute; left: 0; right: 0; bottom: -9px; height: 20px; z-index: 8; cursor: ns-resize; touch-action: none; display: flex; align-items: center; justify-content: center; }
+#partyGrip i { width: 46px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.5); box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
+#partyBox.fs #partyGrip, #partyBox:fullscreen #partyGrip { display: none; }
+#pqMenu { position: absolute; top: 48px; right: 8px; z-index: 9; min-width: 200px; max-height: 80%; overflow-y: auto; background: rgba(20,28,33,.96); color: #fff; border-radius: 14px; padding: 6px; box-shadow: 0 8px 28px rgba(0,0,0,.6); }
+#pqMenu .t { font-size: 12px; opacity: .65; padding: 8px 10px 4px; text-transform: uppercase; letter-spacing: .5px; }
+#pqMenu button { display: flex; justify-content: space-between; width: 100%; background: none; color: #fff; padding: 9px 10px; border-radius: 10px; font-size: 14.5px; text-align: left; }
+#pqMenu button:active { background: rgba(255,255,255,.12); }
+#pqMenu button.on { color: var(--accent); font-weight: 600; }
+#pqMenu button.on::after { content: '✓'; }
+#pqMenu .hint { font-size: 12.5px; opacity: .6; padding: 4px 10px 8px; }

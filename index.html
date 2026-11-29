@@ -15,7 +15,9 @@
   <link rel="stylesheet" href="fix.css">
   <link rel="stylesheet" href="plus.css">
   <link rel="stylesheet" href="plus2.css">
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="plus3.css">
+  <script src="supabase.js"></script>
+  <script>window.supabase||document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>')</script>
   <script defer src="config.js"></script>
   <script defer src="app.js"></script>
   <script defer src="messages.js"></script>
@@ -28,6 +30,7 @@
   <script defer src="fix.js"></script>
   <script defer src="plus.js"></script>
   <script defer src="plus2.js"></script>
+  <script defer src="plus3.js"></script>
   <script defer src="native.js"></script>
 </head>
 <body>
@@ -408,5 +411,20 @@
   <input id="partyFile" type="file" accept="video/*,.mkv,.avi,.flv,.wmv,.mov,.m4v,.ts,.m2ts,.mts,.mpg,.mpeg,.webm,.3gp,.ogv,.divx,.vob,.asf,.rmvb" hidden>
   <input id="partySubFile" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip,text/plain" hidden>
 
+<script>
+/* instant start: if you are already logged in, show the app straight away with last time's chat list */
+(function(){try{
+  var has=Object.keys(localStorage).some(function(k){return /^sb-.*-auth-token$/.test(k)});
+  if(!has)return;
+  var l=localStorage.getItem('j3_cache_list'); if(!l)return;
+  document.getElementById('userList').innerHTML=l;
+  var m=JSON.parse(localStorage.getItem('j3_cache_me')||'null');
+  if(m){document.getElementById('meAv').innerHTML=m.av;document.getElementById('meName').textContent=m.name;}
+  document.getElementById('auth').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  document.getElementById('splash').classList.add('gone');
+  document.documentElement.classList.add('fastboot');
+}catch(e){}})();
+</script>
 </body>
 </html>

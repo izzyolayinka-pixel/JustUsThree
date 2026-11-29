@@ -34,7 +34,7 @@ linkify = function (host, text) {
         frag.appendChild(a);
         if (tail) frag.appendChild(document.createTextNode(tail));
       } else if (part[0] === '@') {
-        frag.appendChild(el('span', 'mention' + (part.slice(1).toLowerCase() === me.username ? ' me' : ''), part));
+        frag.appendChild(el('span', 'mention' + (part.slice(1).toLowerCase() === me.username.toLowerCase() ? ' me' : ''), part));
       } else {
         const tag = { '*': 'b', '_': 'i', '~': 's', '`': 'code' }[part[0]];
         frag.appendChild(el(tag, '', part.slice(1, -1)));

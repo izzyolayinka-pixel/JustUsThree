@@ -93,9 +93,13 @@ const t0 = setInterval(() => { if (haveMe()) { clearInterval(t0); askMedia().fin
 
 // buttons in your profile
 const holder = document.createElement('div');
-holder.innerHTML = '<div class="lab">Notifications</div><div class="wallrow"><button type="button" class="secondary" id="pushFix">Fix notifications</button><button type="button" class="secondary" id="pushDiag">Check status</button></div>';
+holder.innerHTML = '<div class="lab">Notifications</div><div class="wallrow"><button type="button" class="secondary" id="pushFix">Fix notifications</button><button type="button" class="secondary" id="pushDiag">Check status</button><button type="button" class="secondary" id="pushCopy">Copy phone token</button></div>';
 const anchor = ($('lockToggle') && $('lockToggle').closest('label')) || $('fsRange');
 if (anchor) anchor.after(holder);
 $('pushFix').onclick = async () => { await setupPush(); setTimeout(showDiag, 1500); };
 $('pushDiag').onclick = showDiag;
+$('pushCopy').onclick = async () => {
+  if (D.token === 'none yet') return alert('No token yet. Tap "Fix notifications" first.');
+  try { await navigator.clipboard.writeText(D.token); toast('Token copied'); } catch (e) { prompt('Copy this token:', D.token); }
+};
 })();
