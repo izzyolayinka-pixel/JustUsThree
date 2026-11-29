@@ -147,7 +147,7 @@ function endG(reply) {
   if (!lock) return;
   m.style.transition = 'transform .38s cubic-bezier(.34,1.56,.64,1)'; m.style.transform = '';
   if (ic) { ic.style.transition = 'opacity .2s, scale .2s'; ic.style.opacity = 0; ic.style.scale = .4; }
-  setTimeout(() => { m.style.transition = ''; if (ic) ic.remove(); }, 400);
+  setTimeout(() => { m.style.transition = ''; m.style.willChange = ''; if (ic) ic.remove(); }, 400);
   if (reply) { const x = msgs[m.dataset.id]; if (x) { buzz(8); setReply(x); } }
 }
 msgBox.addEventListener('touchstart', e => {
@@ -168,7 +168,7 @@ msgBox.addEventListener('touchmove', e => {
   if (!g.lock) {
     if (Math.abs(dy) > 10 || g.noSwipe) { endG(false); return; }
     if (dx > 14 && dx > Math.abs(dy) * 1.5) {
-      g.lock = true; g.el.style.transition = 'none';
+      g.lock = true; g.el.style.transition = 'none'; g.el.style.willChange = 'transform';
       g.ico = el('div', 'swipeico'); g.ico.innerHTML = ico(REPLY); g.el.appendChild(g.ico);
     } else return;
   }
@@ -188,7 +188,10 @@ let lastTap = { id: '', t: 0 };
 function love(node) {
   const id = Number(node.dataset.id);
   if (!msgs[id]) return;
-  const h = el('div', 'heart', '❤️'); node.appendChild(h); setTimeout(() => h.remove(), 850);
+  if (node.dataset.lv && Date.now() - Number(node.dataset.lv) < 1200) return;
+  node.dataset.lv = Date.now();
+  node.querySelectorAll('.heart').forEach(x => x.remove());
+  const h = el('div', 'heart', '❤️'); node.appendChild(h); setTimeout(() => h.remove(), 700);
   buzz(15);
   $('lightbox').classList.add('hidden');
   const mineR = (reacts[id] || []).find(r => r.user_id === me.id);
@@ -225,11 +228,16 @@ function topDay() {
 msgBox.addEventListener('scroll', () => {
   if (nearBottom()) setBadge(0);
   if (raf) return;
+  const nowT = performance.now();
+  if (nowT - (chip._t || 0) < 140) return;
+  chip._t = nowT;
   raf = requestAnimationFrame(() => {
     raf = 0;
     const l = topDay();
     if (!l) return;
-    chip.textContent = l; chip.style.top = (msgBox.offsetTop + 10) + 'px'; chip.classList.add('show');
+    if (chip.textContent !== l) chip.textContent = l;
+    if (!chip.style.top) chip.style.top = (msgBox.offsetTop + 10) + 'px';
+    if (!chip.classList.contains('show')) chip.classList.add('show');
     clearTimeout(chipT); chipT = setTimeout(() => chip.classList.remove('show'), 1100);
   });
 }, { passive: true });
@@ -281,13 +289,13 @@ ta.addEventListener('input', () => {
   if (!m) { mb.classList.add('hidden'); return; }
   const q = m[1].toLowerCase();
   const list = (members[current.gid] || []).map(r => r.user_id).filter(id => id !== me.id)
-    .map(id => friends.find(f => f.id === id)).filter(f => f && f.username.toLowerCase().startsWith(q)).slice(0, 5);
+    .map(id => friends.find(f => f.id === id)).filter(f => f && (f.handle || f.username).toLowerCase().startsWith(q)).slice(0, 5);
   if (!list.length) { mb.classList.add('hidden'); return; }
   mb.innerHTML = '';
   list.forEach(f => {
     const b = el('button'); b.type = 'button'; b.append(avatar(f), el('span', '', f.username));
     b.onmousedown = e => e.preventDefault();
-    b.onclick = () => { ta.setRangeText('@' + f.username + ' ', pos - q.length - 1, pos, 'end'); mb.classList.add('hidden'); ta.dispatchEvent(new Event('input')); ta.focus(); };
+    b.onclick = () => { ta.setRangeText('@' + (f.handle || f.username) + ' ', pos - q.length - 1, pos, 'end'); mb.classList.add('hidden'); ta.dispatchEvent(new Event('input')); ta.focus(); };
     mb.appendChild(b);
   });
   mb.classList.remove('hidden');

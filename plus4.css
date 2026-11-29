@@ -1,0 +1,10 @@
+/* ===== Just Us Three · plus4 layer (loads last) ===== */
+/* smoother scrolling: no forced compositing layer on the message list */
+#messages { will-change: auto; }
+
+/* the double-tap heart: just a heart, one clean pop */
+.heart { filter: none !important; animation: heartOne .7s ease-out forwards !important; }
+@keyframes heartOne { 0% { transform: scale(.4); opacity: 0; } 25% { transform: scale(1.1); opacity: 1; } 70% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+
+/* "typing…" in the chat list */
+.pv.typingnow { color: var(--accent); font-weight: 500; }
