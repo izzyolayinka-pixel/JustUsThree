@@ -39,6 +39,7 @@ let party = null;
 let blobUrls = [];            // every blob: URL we create, revoked on cleanup
 let ffInst = null, ffLogHook = null, ffUrls = [];
 let outQ = [], outT = null;   // gentle pacing for signalling messages
+let quietScan = false;       // true while the background track scan runs: keeps the big loading overlay hidden
 let seekDrag = false, quietT = null, tickN = 0, inviteInfo = null, dragDepth = 0;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -141,6 +142,7 @@ function uiWho() {
   $('partyWho').textContent = s;
 }
 function busy(text, frac) {
+  if (quietScan) return;
   $('partyBusy').classList.remove('hidden');
   $('partyBusyText').textContent = text;
   const w = $('partyBarWrap');
@@ -329,11 +331,19 @@ function defaultSub(info) {
 }
 async function pickTracks(info) {
   try {
+    if (party && party.want) {                          // chosen in the Tracks panel
+      const w = party.want;
+      party.curA = Math.max(0, w.a | 0); party.curS = w.s === -2 ? defaultSub(info) : w.s;
+      return { a: party.curA, s: party.curS };
+    }
+  } catch (e) {}
+  try {
     if (window.j3PickTracks) {
       const r = await window.j3PickTracks(info);
       if (r) return { a: Math.max(0, r.a | 0), s: typeof r.s === 'number' ? r.s : -1 };
     }
   } catch (e) {}
+  if (party) { party.curA = 0; party.curS = defaultSub(info); }
   return { a: 0, s: defaultSub(info) };
 }
 async function extractSubs(ff, m, info, pick) {
@@ -363,6 +373,122 @@ async function ffRun(ff, args, dur, label) {
   ff.on('progress', onP);
   try { const code = await ff.exec(args); if (code !== 0) throw new Error('The converter could not read this file.'); }
   finally { ff.off('progress', onP); }
+}
+
+
+// ---------- built-in subtitles for files that play natively + the Tracks panel (all guarded, additive) ----------
+const AUTO_SCAN = true;                    // set to false to stop the automatic background look for built-in subtitles
+const LANGS = { eng: 'English', en: 'English', fre: 'French', fra: 'French', fr: 'French', spa: 'Spanish', es: 'Spanish', ger: 'German', deu: 'German', de: 'German',
+  ita: 'Italian', it: 'Italian', por: 'Portuguese', pt: 'Portuguese', rus: 'Russian', ru: 'Russian', jpn: 'Japanese', ja: 'Japanese', kor: 'Korean', ko: 'Korean',
+  chi: 'Chinese', zho: 'Chinese', zh: 'Chinese', ara: 'Arabic', ar: 'Arabic', hin: 'Hindi', hi: 'Hindi', tur: 'Turkish', tr: 'Turkish', dut: 'Dutch', nld: 'Dutch',
+  pol: 'Polish', swe: 'Swedish', nor: 'Norwegian', dan: 'Danish', fin: 'Finnish', heb: 'Hebrew', tha: 'Thai', vie: 'Vietnamese', ind: 'Indonesian',
+  ell: 'Greek', gre: 'Greek', hun: 'Hungarian', ces: 'Czech', cze: 'Czech', ron: 'Romanian', rum: 'Romanian', ukr: 'Ukrainian', yor: 'Yoruba', hau: 'Hausa', ibo: 'Igbo' };
+const langName = c => (!c || /^(und|unk)$/i.test(c)) ? 'Unknown language' : (LANGS[c.toLowerCase()] || c.toUpperCase());
+function cleanTitle(n) {
+  let t = nameNoExt(n).replace(/[._]+/g, ' ').replace(/\[[^\]]*\]/g, ' ').replace(/[()]/g, ' ');
+  const i = t.search(/\b(480p|576p|720p|1080p|2160p|4k|uhd|blu[ -]?ray|brrip|bdrip|web[ -]?rip|web[ -]?dl|hdrip|dvdrip|hdtv|x264|x265|h264|h265|hevc|remux)\b/i);
+  if (i > 3) t = t.slice(0, i);
+  return t.replace(/\s+/g, ' ').trim();
+}
+function cancelScan() {
+  if (party && party.scan) { party.scan.cancelled = true; party.scan = null; quietScan = false; ffStop(); }
+}
+// Looks inside the picked file (quietly, no overlay). Lists its audio/subtitle tracks and, unless told otherwise,
+// loads the built-in subtitles (English first) so nobody has to drag an .srt in.
+async function scanTracks(file, opts) {
+  opts = opts || {};
+  const p = party;
+  if (!p || p.role !== 'host' || p.file !== file || p.scan) return;
+  const my = p.scan = { cancelled: false };
+  quietScan = true;
+  let m = null;
+  try {
+    uiTracks();
+    const ff = await ffLoad();
+    if (my.cancelled) return;
+    m = await ffMount(ff, file);
+    const info = await ffProbe(ff, m.path);
+    if (my.cancelled || party !== p) return;
+    p.tracks = info;
+    const sub = typeof opts.sub === 'number' ? opts.sub : defaultSub(info);
+    const have = p.cues && p.cues.length;
+    if (sub >= 0 && (opts.force || !have)) {
+      if (!opts.force) toast('Loading built-in subtitles…');
+      const keepC = p.cues, keepV = p.vtt;
+      if (opts.force) { p.cues = []; p.vtt = null; }
+      await extractSubs(ff, m, info, { a: 0, s: sub });
+      if (my.cancelled) return;
+      if (p.cues && p.cues.length) p.curS = sub;
+      else if (opts.force) { p.cues = keepC; p.vtt = keepV; toast('Could not read that subtitle track'); }
+    }
+  } catch (e) { console.warn('[party] track scan', e); }
+  finally {
+    if (!my.cancelled) {
+      quietScan = false;
+      if (p.scan === my) p.scan = null;
+      try { if (m) await m.done(); } catch (e) {}
+      ffStop();
+    }
+    uiTracks();
+  }
+}
+function uiTracks() {
+  const pn = $('partyTracks');
+  if (pn && !pn.classList.contains('hidden')) renderTracks();
+}
+function openSubSearch() {
+  if (!party) return;
+  const q = cleanTitle(party.file ? party.file.name : (party.title || '')) + ' subtitles srt';
+  window.open('https://www.google.com/search?q=' + encodeURIComponent(q), '_blank', 'noopener');
+  toast('Download the .srt file, then tap "Load from file"');
+}
+function renderTracks() {
+  const box = $('partyTracksBody');
+  if (!box || !party) return;
+  box.textContent = '';
+  const head = t => { const h = document.createElement('div'); h.className = 'pthd'; h.textContent = t; box.appendChild(h); };
+  const note = t => { const h = document.createElement('div'); h.className = 'ptnote'; h.textContent = t; box.appendChild(h); };
+  const row = (label, on, fn, dis) => {
+    const b = document.createElement('button');
+    b.className = 'ptrow' + (on ? ' on' : '') + (dis ? ' dis' : '');
+    b.textContent = (on ? '✓ ' : '') + label;
+    if (!dis) b.onclick = fn;
+    box.appendChild(b);
+  };
+  const info = party.tracks, scanning = !!party.scan;
+  head('Subtitles');
+  row('Off', !party.subsOn, () => { party.subsOn = false; $('partyCC').classList.add('off'); renderTracks(); });
+  if (info && info.subs) {
+    info.subs.forEach(t => {
+      const lab = 'Subtitle ' + (t.ord + 1) + ' · ' + langName(t.lang) + ' (' + t.codec + ')' + (t.text ? '' : ' · picture subtitles, can\'t be shown');
+      row(lab, party.subsOn && party.curS === t.ord && party.cues && party.cues.length > 0, () => {
+        if (party.scan) return toast('Still scanning, try again in a moment');
+        party.subsOn = true; $('partyCC').classList.remove('off');
+        scanTracks(party.file, { sub: t.ord, force: true });
+        renderTracks();
+      }, !t.text);
+    });
+  }
+  if (scanning) note('Scanning the movie for built-in subtitles and audio tracks…');
+  else if (!info) note('Track scan has not run for this movie.');
+  else if (!info.subs.length) note('No built-in subtitles in this file.');
+  row('📁 Load from file (.srt / .vtt)', false, () => { $('partyTracks').classList.add('hidden'); $('partySubFile').click(); });
+  row('🔎 Find subtitles online', false, openSubSearch);
+  if (info && info.a && info.a.length > 1) {
+    head('Audio');
+    const cur = party.curA || 0;
+    info.a.forEach((c, i) => {
+      const al = (info.al && info.al.length === info.a.length) ? info.al[i] : null;
+      const lab = 'Audio ' + (i + 1) + ' · ' + langName(al && al.lang) + ' · ' + String(c).toUpperCase() + (al && al.ch ? ' ' + al.ch : '');
+      row(lab, i === cur, () => {
+        if (i === cur) return;
+        if (!confirm('Changing the audio restarts the movie in compatibility mode. It can take a few minutes for long movies. Continue?')) return;
+        $('partyTracks').classList.add('hidden');
+        const f = party.file, s = typeof party.curS === 'number' ? party.curS : -2;
+        if (f) partyLoadFile(f, { force: true, audio: i, sub: s });
+      });
+    });
+  }
 }
 
 // ---------- loading media into the elements ----------
@@ -429,6 +555,7 @@ async function buildSidecar(file, job, ext) {
   const ff = await ffLoad();
   const m = await ffMount(ff, file);
   const info = await ffProbe(ff, m.path);
+  if (party) party.tracks = info;
   if (job.cancelled) return null;
   if (!info.a.length) { await m.done(); ffStop(); toast('This file has no audio track'); return 'native'; }
   const pick = await pickTracks(info);
@@ -448,6 +575,7 @@ async function buildRemux(file, job, ext) {
   const ff = await ffLoad();
   const m = await ffMount(ff, file);
   const info = await ffProbe(ff, m.path);
+  if (party) party.tracks = info;
   if (job.cancelled) return null;
   if (!info.v.length) throw new Error('No video found in this file.');
   let copy = SAFE_COPY.includes(info.v[0]);
@@ -518,6 +646,10 @@ async function partyLoadFile(file, opts) {
   }
   if (party.role === 'host') hostStop('keep');
   cancelJob();
+  cancelScan();
+  party.want = opts.audio != null ? { a: opts.audio, s: typeof opts.sub === 'number' ? opts.sub : -2 } : null;
+  party.tracks = null; party.curA = 0; party.curS = -1;
+  if ($('partyTracks')) $('partyTracks').classList.add('hidden');
   const job = party.job = { cancelled: false };
   setRole('prep');
   try {
@@ -548,6 +680,7 @@ async function hostGo(mode, file) {
   announce();
   wake();
   toast(mode === 'native' ? 'Ready. Press play when everyone has joined.' : 'Ready (compatibility mode). Press play when everyone has joined.');
+  if (AUTO_SCAN && mode === 'native') setTimeout(() => { try { scanTracks(file); } catch (e) {} }, 800);
 }
 function sendInvite() {
   if (!party || party.role !== 'host') return;
@@ -835,7 +968,10 @@ function partyClose() {                                // stop everything: peers
   else if (party.role === 'viewer') viewerDetach(true);
   else if (party.opener && party.role === 'idle') psig(party.chat.id, { type: 'lobbyend' }, true);
   cancelJob();
+  cancelScan();
   ffStop();
+  quietScan = false;
+  if ($('partyTracks')) $('partyTracks').classList.add('hidden');
   stopStream();
   clearMedia();
   clearTimeout(quietT);
@@ -915,6 +1051,10 @@ setInterval(tick, 200);
   $('partyChangeBtn').onclick = () => $('partyFile').click();
   $('partyDrop').onclick = () => $('partyFile').click();
   $('partySubBtn').onclick = () => $('partySubFile').click();
+  if ($('partyTracksBtn')) {
+    $('partyTracksBtn').onclick = () => { if (!party || party.role !== 'host') return; renderTracks(); $('partyTracks').classList.remove('hidden'); };
+    $('partyTracksX').onclick = () => $('partyTracks').classList.add('hidden');
+  }
   $('partyFile').onchange = () => { const f = $('partyFile').files[0]; $('partyFile').value = ''; if (f) partyLoadFile(f); };
   $('partySubFile').onchange = () => { const f = $('partySubFile').files[0]; $('partySubFile').value = ''; if (f) loadSubs(f); };
   $('partyCancel').onclick = () => {

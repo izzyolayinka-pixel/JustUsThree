@@ -62,3 +62,16 @@
   #partyVol { display: none; }
   #partyTop button.small { padding: 6px 9px; font-size: 12px; }
 }
+
+/* Audio & subtitle tracks panel */
+#partyTracksBtn { display: none; }
+#partyBox.host #partyTracksBtn { display: inline-flex; }
+#partyTracks { position: absolute; inset: 0; z-index: 7; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; padding: 8px; }
+#partyTracks.hidden { display: none; }
+#partyTracks .ptbox { width: min(460px, 100%); max-height: 100%; overflow-y: auto; background: #1f2a30; color: #fff; border-radius: 14px; padding: 10px 12px 12px; }
+#partyTracks .pthead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+#partyTracks .pthd { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: rgba(255,255,255,.6); margin: 10px 2px 4px; }
+#partyTracks .ptnote { font-size: 12.5px; color: rgba(255,255,255,.65); margin: 4px 2px; }
+#partyTracks .ptrow { display: block; width: 100%; text-align: left; background: rgba(255,255,255,.08); color: #fff; border: 0; border-radius: 10px; padding: 9px 11px; margin: 4px 0; font-size: 14px; }
+#partyTracks .ptrow.on { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+#partyTracks .ptrow.dis { opacity: .45; }
