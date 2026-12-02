@@ -17,6 +17,7 @@ if (AppP) {
   AppP.addListener('backButton', () => {
     const q = s => document.querySelector(s), vis = s => { const e = q(s); return e && !e.classList.contains('hidden'); };
     const ps = q('.psheet'); if (ps) return ps.remove();
+    if (window.j3WaBack && window.j3WaBack()) return;      // message selection / its menu
     if (vis('#lockScreen')) return;
     if (vis('#lightbox')) return q('#lightbox').classList.add('hidden');
     if (vis('#statusView')) return $('svClose').click();

@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="plus2.css">
   <link rel="stylesheet" href="plus3.css">
   <link rel="stylesheet" href="plus4.css">
+  <link rel="stylesheet" href="smooth.css">
   <script src="supabase.js"></script>
   <script>window.supabase||document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>')</script>
   <script defer src="config.js"></script>
@@ -33,6 +34,7 @@
   <script defer src="plus2.js"></script>
   <script defer src="plus3.js"></script>
   <script defer src="plus4.js"></script>
+  <script defer src="smooth.js"></script>
   <script defer src="native.js"></script>
 </head>
 <body>
@@ -137,17 +139,10 @@
               <button id="partyCancel" class="small secondary">Cancel</button>
             </div>
             <button id="partyTap" class="hidden">🔊 Tap for sound</button>
-            <div id="partyTracks" class="hidden">
-              <div class="ptbox">
-                <div class="pthead"><b>Audio &amp; Subtitles</b><button id="partyTracksX" class="small secondary">✕</button></div>
-                <div id="partyTracksBody"></div>
-              </div>
-            </div>
 
             <div id="partyTop">
               <div id="partyTitleBox"><span id="partyTitle">🎬 Watch Party</span><span id="partyWho"></span></div>
-              <button id="partySubBtn" class="small">💬 <span class="wid">Load Subtitles (.srt)</span><span class="nar">Subtitles</span></button>
-              <button id="partyTracksBtn" class="sq" title="Audio &amp; subtitle tracks">🎞</button>
+              <button id="partySubBtn" class="small">💬 <span class="wid">Subtitles &amp; Audio</span><span class="nar">Subtitles</span></button>
               <button id="partyChangeBtn" class="small">🔄 <span class="wid">Change Movie</span><span class="nar">Change</span></button>
               <button id="partyFs" class="sq" title="Fullscreen / theater">⛶</button>
               <button id="partyCloseBtn" class="sq" title="Close">✕</button>
@@ -162,6 +157,13 @@
               <button id="partyCC" class="ctl" title="Subtitles on/off">CC</button>
               <button id="partyMute" class="ctl viewonly" title="Mute">🔊</button>
               <input id="partyVol" class="viewonly" type="range" min="0" max="1" step="0.05" value="1">
+            </div>
+
+            <div id="partyTracks" class="hidden">
+              <div class="ptbox">
+                <div class="pthead"><b>Subtitles &amp; Audio</b><button id="partyTracksX" class="sq" title="Close">✕</button></div>
+                <div id="partyTracksBody"></div>
+              </div>
             </div>
           </div>
         </div>

@@ -63,15 +63,24 @@
   #partyTop button.small { padding: 6px 9px; font-size: 12px; }
 }
 
-/* Audio & subtitle tracks panel */
-#partyTracksBtn { display: none; }
-#partyBox.host #partyTracksBtn { display: inline-flex; }
-#partyTracks { position: absolute; inset: 0; z-index: 7; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; padding: 8px; }
+/* CC button states: dim = no subtitles, lit = showing, struck through = hidden */
+#partyCtl #partyCC { opacity: .45; }
+#partyCtl #partyCC.has { opacity: 1; background: var(--accent); }
+#partyCtl #partyCC.has.off { background: rgba(255,255,255,.14); opacity: .85; text-decoration: line-through; }
+
+/* Subtitles & Audio panel (full-screen sheet, so every option is visible and scrolls) */
+#partyTracks { position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; }
 #partyTracks.hidden { display: none; }
-#partyTracks .ptbox { width: min(460px, 100%); max-height: 100%; overflow-y: auto; background: #1f2a30; color: #fff; border-radius: 14px; padding: 10px 12px 12px; }
-#partyTracks .pthead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
-#partyTracks .pthd { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: rgba(255,255,255,.6); margin: 10px 2px 4px; }
-#partyTracks .ptnote { font-size: 12.5px; color: rgba(255,255,255,.65); margin: 4px 2px; }
-#partyTracks .ptrow { display: block; width: 100%; text-align: left; background: rgba(255,255,255,.08); color: #fff; border: 0; border-radius: 10px; padding: 9px 11px; margin: 4px 0; font-size: 14px; }
-#partyTracks .ptrow.on { background: color-mix(in srgb, var(--accent) 35%, transparent); }
-#partyTracks .ptrow.dis { opacity: .45; }
+#partyTracks .ptbox { width: min(520px, 100%); max-height: 88dvh; overflow-y: auto; background: #1f2a30; color: #fff; border-radius: 18px 18px 0 0; padding: 12px 14px calc(16px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
+@media (min-width: 700px) { #partyTracks { align-items: center; } #partyTracks .ptbox { border-radius: 18px; } }
+#partyTracks .pthead { display: flex; align-items: center; justify-content: space-between; font-size: 17px; margin-bottom: 6px; position: sticky; top: -12px; background: #1f2a30; padding: 4px 0 6px; }
+#partyTracks .pthd { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.6); margin: 14px 2px 6px; }
+#partyTracks .ptnote { font-size: 13px; color: rgba(255,255,255,.7); margin: 6px 2px; line-height: 1.35; }
+#partyTracks .ptrow, #partyTracks .pttoggle { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: rgba(255,255,255,.08); color: #fff; border: 0; border-radius: 12px; padding: 13px 14px; margin: 5px 0; font-size: 15px; }
+#partyTracks .ptrow.on { background: color-mix(in srgb, var(--accent) 38%, transparent); }
+#partyTracks .ptrow.dis, #partyTracks .pttoggle:disabled { opacity: .45; }
+#partyTracks .pttoggle { justify-content: center; font-weight: 600; background: rgba(255,255,255,.14); }
+#partyTracks .pttoggle.on { background: var(--accent); }
+#partyTracks .ptmark { width: 16px; flex: none; text-align: center; }
+#partyTracks .ptfile { margin-top: 10px; }
+#partyTracks .sq { width: 36px; height: 36px; padding: 0; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff; font-size: 16px; }

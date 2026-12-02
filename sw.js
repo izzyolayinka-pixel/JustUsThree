@@ -1,5 +1,5 @@
-const CACHE = 'j3-v13';
-const SHELL = ['./', 'index.html', 'style.css', 'party.css', 'config.js', 'app.js', 'messages.js', 'groups.js', 'calls.js', 'party.js', 'extras.js', 'polish.css', 'polish.js', 'pro.css', 'pro.js', 'fix.css', 'fix.js', 'native.js', 'plus.css', 'plus.js', 'plus2.css', 'plus2.js', 'plus3.css', 'plus3.js', 'plus4.css', 'plus4.js', 'supabase.js',
+const CACHE = 'j3-v16';
+const SHELL = ['./', 'index.html', 'style.css', 'party.css', 'config.js', 'app.js', 'messages.js', 'groups.js', 'calls.js', 'party.js', 'extras.js', 'polish.css', 'polish.js', 'pro.css', 'pro.js', 'fix.css', 'fix.js', 'native.js', 'plus.css', 'plus.js', 'plus2.css', 'plus2.js', 'plus3.css', 'plus3.js', 'plus4.css', 'plus4.js', 'smooth.css', 'smooth.js', 'supabase.js',
   'manifest.json', 'just3.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
