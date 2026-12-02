@@ -94,11 +94,18 @@ const t0 = setInterval(() => { if (haveMe()) { clearInterval(t0); askMedia().fin
 
 // buttons in your profile
 const holder = document.createElement('div');
-holder.innerHTML = '<div class="lab">Notifications</div><div class="wallrow"><button type="button" class="secondary" id="pushFix">Fix notifications</button><button type="button" class="secondary" id="pushDiag">Check status</button><button type="button" class="secondary" id="pushCopy">Copy phone token</button></div>';
+holder.innerHTML = '<div class="lab">Notifications</div><div class="wallrow"><button type="button" class="secondary" id="pushFix">Fix notifications</button><button type="button" class="secondary" id="pushDiag">Check status</button><button type="button" class="secondary" id="pushCopy">Copy phone token</button><button type="button" class="secondary" id="pushTest">Send test notification</button></div>';
 const anchor = ($('lockToggle') && $('lockToggle').closest('label')) || $('fsRange');
 if (anchor) anchor.after(holder);
 $('pushFix').onclick = async () => { await setupPush(); setTimeout(showDiag, 1500); };
 $('pushDiag').onclick = showDiag;
+$('pushTest').onclick = async () => {
+  try {
+    const { data, error } = await db.functions.invoke('send-push', { body: { test: true } });
+    if (error) { let t = error.message || 'error'; try { t += '\n' + await error.context.text(); } catch (e) {} return alert('Test failed:\n' + t); }
+    alert('The server answered:\n' + JSON.stringify(data, null, 2).slice(0, 800));
+  } catch (e) { alert('Test error: ' + (e.message || e)); }
+};
 $('pushCopy').onclick = async () => {
   if (D.token === 'none yet') return alert('No token yet. Tap "Fix notifications" first.');
   try { await navigator.clipboard.writeText(D.token); toast('Token copied'); } catch (e) { prompt('Copy this token:', D.token); }
